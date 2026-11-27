@@ -1,23 +1,59 @@
 # Break-Glass Ops v1.0.0
 
-A mock SRE incident demonstrates tool discovery and invocation under least privilege, email and IP masking, and a five-minute operator-approved escalation. The mock inventory follows the four-tool architecture, with `drop_stale_cache` as the second write tool.
+A local MCP rehearsal for a degraded payment service. A read-only triage client checks health and receives redacted customer logs. An operator can issue a five-minute on-call credential to restore the service. The gateway signs and chains its authorization decisions for later review.
+
+## How requests flow
+
+```mermaid
+flowchart LR
+    Operator["Local operator"] -->|Issues signed credential| Client["MCP client"]
+    Client -->|Bearer credential and tool request| Gateway["Local policy gateway"]
+    Gateway -->|Signs and appends decision| Audit["Audit log"]
+    Gateway -->|Dispatches allowed calls| Origin["In-process mock origin"]
+    Origin -->|Tool result| Gateway
+    Gateway -->|Result with customer logs masked, or denial| Client
+```
+
+The gateway masks email and IP addresses in both the text and structured output of `query_customer_logs`.
+
+### Tool access
+
+| Tool | Triage credential | Active on-call credential | Missing, invalid, or expired credential |
+| --- | --- | --- | --- |
+| `get_service_health` | Allowed | Allowed | Blocked |
+| `query_customer_logs` | Allowed, with masking | Allowed, with masking | Blocked |
+| `restart_service` | Blocked | Allowed | Blocked |
+| `drop_stale_cache` | Blocked | Allowed | Blocked |
+
+Tool discovery shows only the tools available to the caller. The incident reference is recorded in the audit log. An active on-call credential grants access to both mock write tools.
+
+### Escalation timeline
+
+```mermaid
+flowchart LR
+    Triage["Before approval<br/>Triage sees 2 read tools"]
+    Granted["At issuance<br/>On-call sees all 4 tools"]
+    Expired["At 5 minutes<br/>On-call sees 0 tools"]
+    Triage -->|Operator approves INC-042| Granted
+    Granted -->|Credential reaches expiry| Expired
+```
 
 ## Run the local rehearsal
 
-Requires Python 3.11+ and uv.
-
-Run `make` to list the available targets. Use `make sync` to install
-dependencies, `make demo` for the in-process rehearsal, or `make check`
-to run lint, formatting checks, and unit tests.
+Requires Python 3.11+ and uv. With Make installed, use these commands.
 
 ```sh
-uv sync
-uv run python demo.py
+make sync
+make demo
 ```
 
-The rehearsal uses the Python MCP SDK and the gateway's Streamable HTTP ASGI app in one process. Every run starts with fresh mock state. A simulated clock reaches credential expiry immediately after the restart so the whole sequence fits in the demo.
+Run `make` for the full target list. You can also run `uv sync` and `uv run python demo.py` directly.
 
-For a three-minute live run, start the gateway in one terminal from the project directory. Initialize the local credentials once.
+Each run starts with fresh mock state and uses the gateway's Streamable HTTP ASGI app in process. After the restart, the demo advances its simulated clock to the expiry boundary and checks that the same MCP session loses access.
+
+## Run the live walkthrough
+
+Start the gateway in one terminal from the project directory. Initialize local credentials once.
 
 ```sh
 uv run python escalate.py init
@@ -58,19 +94,15 @@ unset MCP_TOKEN
 
 The local gateway records authorization decisions before dispatch. The operator's key signs bearer credentials carrying the agent DID, so a call is attributed to the credential's subject. The gateway's separate Ed25519 key signs audit events. Verification uses the public key in the local identity file and can detect changes within the retained chain. The local demo uses a single gateway process and trusts that identity file.
 
-## Lint and format
+## Development checks
 
-The Python code uses a Linux-inspired style with tabs displayed at eight
-columns and an 80-column formatting target. Ruff also checks for common Python
-errors and sorts imports. Install development dependencies with `uv sync`.
+Run lint, formatting checks, and unit tests together.
 
 ```sh
-uv run ruff check .
-uv run ruff format --check .
+make check
 ```
 
-To apply fixes and formatting, run `uv run ruff check --fix .` followed by
-`uv run ruff format .`.
+Use `make test` to run just the unit tests or `make format` to apply Ruff formatting. Python uses tabs displayed at eight columns and an 80-column formatting target. To apply automatic lint fixes, run `uv run ruff check --fix .`.
 
 ## Connect the TrustBoris control plane
 
