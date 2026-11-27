@@ -54,6 +54,20 @@ unset MCP_TOKEN
 
 The local gateway records authorization decisions before dispatch. The operator's key signs bearer credentials carrying the agent DID, so a call is attributed to the credential's subject. The gateway's separate Ed25519 key signs audit events. Verification uses the public key in the local identity file and can detect changes within the retained chain. The local demo uses a single gateway process and trusts that identity file.
 
+## Lint and format
+
+The Python code uses a Linux-inspired style with tabs displayed at eight
+columns and an 80-column formatting target. Ruff also checks for common Python
+errors and sorts imports. Install development dependencies with `uv sync`.
+
+```sh
+uv run ruff check .
+uv run ruff format --check .
+```
+
+To apply fixes and formatting, run `uv run ruff check --fix .` followed by
+`uv run ruff format .`.
+
 ## Connect the TrustBoris control plane
 
 The mock origin and client are ready for a hosted integration. TrustBoris workspace provisioning and hosted policy verification require access to a signed-in workspace. The following configuration is based on Affinidi's Agent Gateway documentation.
