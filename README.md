@@ -1,4 +1,4 @@
-# Break-Glass Ops
+# Break-Glass Ops v1.0.0
 
 A mock SRE incident demonstrates tool discovery and invocation under least privilege, email and IP masking, and a five-minute operator-approved escalation. The mock inventory follows the four-tool architecture, with `drop_stale_cache` as the second write tool.
 
