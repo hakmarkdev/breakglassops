@@ -6,6 +6,10 @@ A mock SRE incident demonstrates tool discovery and invocation under least privi
 
 Requires Python 3.11+ and uv.
 
+Run `make` to list the available targets. Use `make sync` to install
+dependencies, `make demo` for the in-process rehearsal, or `make check`
+to run lint, formatting checks, and unit tests.
+
 ```sh
 uv sync
 uv run python demo.py
